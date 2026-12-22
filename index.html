@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Brushwork — watch a model paint, stroke by stroke</title>
+<meta name="description" content="A language model plans a painting as real brush strokes, then you watch it paint them onto a canvas one at a time." />
+<script defer src="https://cdn.jsdelivr.net/npm/@pollinations/ui@0.1.0-alpha.20/dist/connect.js"></script>
+<style>
+  :root {
+    --bg: #0c0e13;
+    --panel: #14171f;
+    --panel-2: #1a1e28;
+    --line: #262c39;
+    --text: #e9edf5;
+    --muted: #98a2b6;
+    --accent: #ffb26b;
+    --accent-2: #7fd1ff;
+    --good: #4ade80;
+    --bad: #ff7a7a;
+    --canvas: #11141b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: radial-gradient(1100px 620px at 78% -12%, #1b2130 0%, var(--bg) 58%);
+    color: var(--text);
+    font: 16px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+    padding: 28px 18px 56px;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+
+  header.top { margin-bottom: 22px; }
+  .brand { display: block; }
+  .brand .row { display: flex; align-items: center; gap: 12px; }
+  .mark {
+    width: 34px; height: 34px; border-radius: 10px; flex: 0 0 auto;
+    display: grid; place-items: center;
+    background: linear-gradient(140deg, var(--accent), #e8663f);
+    color: #241203; font-weight: 800; font-size: 18px;
+  }
+  h1 { font-size: 26px; line-height: 1.2; margin: 0; letter-spacing: -.015em; }
+  .brand .sub { margin: 8px 0 0; color: var(--muted); font-size: 15px; max-width: 64ch; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; font-weight: 600; letter-spacing: .02em;
+    padding: 3px 10px; border-radius: 999px;
+    background: rgba(74, 222, 128, .12); color: var(--good);
+    border: 1px solid rgba(74, 222, 128, .3);
+    white-space: nowrap;
+  }
+  .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  header.top .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  header.top .who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px;
+  }
+  .connect { margin-bottom: 18px; }
+  .connect p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+  .connect.hide, .hide { display: none !important; }
+
+  .stage { display: grid; grid-template-columns: minmax(0, 1fr) 296px; gap: 18px; align-items: start; }
+  @media (max-width: 880px) { .stage { grid-template-columns: minmax(0, 1fr); } }
+
+  .canvasCard { padding: 12px; background: #0b0e14; }
+  canvas {
+    display: block; width: 100%; height: auto;
+    aspect-ratio: 10 / 7;
+    background: var(--canvas);
+    border-radius: 8px;
+    touch-action: manipulation;
+  }
+  .transport {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    margin-top: 12px;
+  }
+  .progressWrap { flex: 1 1 160px; min-width: 120px; display: flex; align-items: center; gap: 10px; }
+  input[type="range"] { flex: 1 1 auto; min-width: 0; accent-color: var(--accent); }
+  .counter { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+  label.field { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin-bottom: 6px; }
+  #prompt {
+    width: 100%; padding: 11px 12px; border-radius: 10px;
+    background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--line); font: inherit; font-size: 15px;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
+  .chips button {
+    font: inherit; font-size: 13px; padding: 5px 11px; border-radius: 999px;
+    background: transparent; border: 1px solid var(--line); color: var(--muted);
+    cursor: pointer;
+  }
+  .chips button:hover { color: var(--text); border-color: #3a4356; }
+
+  button.primary, button.ghost {
+    font: inherit; font-weight: 600; font-size: 14px;
+    padding: 10px 16px; border-radius: 10px; cursor: pointer;
+    border: 1px solid transparent;
+  }
+  button.primary { background: linear-gradient(140deg, var(--accent), #e8663f); color: #2a1405; width: 100%; }
+  button.ghost { background: transparent; border-color: var(--line); color: var(--text); }
+  button.primary:disabled { opacity: .45; cursor: not-allowed; }
+  button.ghost:disabled { opacity: .4; cursor: not-allowed; }
+  button.primary:not(:disabled):hover { filter: brightness(1.06); }
+  button:not(:disabled):hover { border-color: #3a4356; }
+  :where(button, input, a):focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+
+  .status { margin: 12px 0 18px; font-size: 13px; color: var(--muted); min-height: 1.4em; }
+  .status.err { color: var(--bad); }
+  .status.ok { color: var(--good); }
+
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none;
+    height: 6px; border-radius: 999px; background: #2b3242;
+    border: 1px solid var(--line); padding: 0; cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 16px; height: 16px; border-radius: 50%;
+    background: var(--accent); border: 2px solid #0b0e14;
+    box-shadow: 0 0 0 1px rgba(255, 178, 107, .5);
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 14px; height: 14px; border-radius: 50%;
+    background: var(--accent); border: 2px solid #0b0e14;
+  }
+
+  .log h2, .plan h2 {
+    font-size: 12px; text-transform: uppercase; letter-spacing: .1em;
+    color: var(--muted); margin: 0 0 10px; font-weight: 700;
+  }
+  .log ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .log li {
+    display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; align-items: baseline;
+    font-size: 13px; color: var(--muted);
+  }
+  .log li.active { color: var(--text); }
+  .log li.done { color: #c3cbd9; }
+  .log .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); margin-top: 7px; }
+  .log li.active .dot { background: var(--accent); box-shadow: 0 0 0 3px rgba(255, 178, 107, .18); }
+  .log li.done .dot { background: var(--good); }
+  .log .n { font-variant-numeric: tabular-nums; font-size: 12px; opacity: .8; }
+  .plan {
+    margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line);
+  }
+  .plan pre {
+    margin: 0; max-height: 210px; overflow: auto;
+    background: #0b0e14; border: 1px solid var(--line); border-radius: 8px;
+    padding: 10px; font-size: 11.5px; line-height: 1.5; color: #b9c2d4;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .artTitle { font-size: 14px; color: var(--text); margin: 0 0 2px; font-weight: 600; }
+  .artMeta { font-size: 12px; color: var(--muted); margin: 0 0 10px; }
+  .brushNote { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+  footer { margin-top: 26px; color: var(--muted); font-size: 13px; }
+  footer a { color: var(--accent-2); }
+  @media (max-width: 520px) {
+    body { padding: 20px 14px 40px; }
+    h1 { font-size: 21px; }
+    .panel { padding: 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="topbar">
+        <div class="who">
+          <div class="mark" aria-hidden="true">B</div>
+          <h1>Brushwork</h1>
+        </div>
+        <span class="pill" id="connPill" hidden>connected</span>
+      </div>
+      <p class="sub">A language model composes a painting as real brush strokes — colours, widths, paths — and then you watch it paint them onto the canvas, one stroke at a time.</p>
+    </div>
+  </header>
+
+  <div class="panel connect" id="connectBanner">
+    <p>Sign in with Pollinations to let the model paint. Each painting is one text call, well under a cent, paid from your own Pollen balance.</p>
+    <polli-connect budget="5" expiry="7" label="Watch a model paint"></polli-connect>
+  </div>
+
+  <div class="stage">
+    <div class="panel canvasCard">
+      <canvas id="canvas" width="1000" height="700" role="img" aria-label="Painting canvas"></canvas>
+      <div class="transport">
+        <button class="ghost" id="playBtn" type="button" disabled>Pause</button>
+        <div class="progressWrap">
+          <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Painting progress" />
+          <span class="counter" id="counter">0%</span>
+        </div>
+        <button class="ghost" id="speedBtn" type="button" disabled>1×</button>
+        <button class="ghost" id="saveBtn" type="button" disabled>Save PNG</button>
+      </div>
+      <p class="brushNote" id="brushNote">Nothing on the canvas yet. Describe something and press Paint.</p>
+    </div>
+
+    <div class="panel">
+      <label class="field" for="prompt">What should it paint?</label>
+      <input id="prompt" type="text" value="a lighthouse at dusk" autocomplete="off" spellcheck="false" maxlength="120" />
+      <div class="chips" id="chips" role="group" aria-label="Example subjects"></div>
+      <button class="primary" id="paintBtn" type="button" disabled>Paint it</button>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+
+      <div class="log">
+        <h2>Layers</h2>
+        <ol id="layerList"></ol>
+      </div>
+
+      <div class="plan">
+        <h2>The plan</h2>
+        <p class="artTitle" id="artTitle">No painting yet</p>
+        <p class="artMeta" id="artMeta">The stroke list the model returns shows up here.</p>
+        <pre id="planOut" hidden></pre>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Built with Pollinations text models — the painter writes strokes, no image model is involved. Runs entirely in your browser.
+  </footer>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
