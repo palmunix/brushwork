@@ -52,6 +52,7 @@
     white-space: nowrap;
   }
   .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .pill[hidden] { display: none; }
   header.top .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   header.top .who { display: flex; align-items: center; gap: 12px; min-width: 0; }
 
@@ -183,7 +184,7 @@
   </header>
 
   <div class="panel connect" id="connectBanner">
-    <p>Sign in with Pollinations to let the model paint. Each painting is one text call, well under a cent, paid from your own Pollen balance.</p>
+    <p id="connectNote">Sign in with Pollinations to let the model paint. Each painting is one text call, well under a cent, paid from your own Pollen balance.</p>
     <polli-connect budget="5" expiry="7" label="Watch a model paint"></polli-connect>
   </div>
 

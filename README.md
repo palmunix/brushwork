@@ -15,7 +15,9 @@ No image model is involved. The model writes a plan, and the browser paints it.
 3. Each stroke is a CSS colour, a width in canvas units, an opacity, and a polyline of 2–8 points on a 1000 × 700 canvas.
 4. The browser validates the plan, builds a timeline where each stroke's duration scales with how far the brush actually travels, and animates them back to front.
 
-Because the strokes are geometry rather than pixels, you can pause mid-stroke, scrub anywhere in the painting, change the speed, or re-watch the same drawing. Nothing is cached from a previous run: the plan is the artwork.
+Because the strokes are geometry rather than pixels, you can pause mid-stroke, scrub anywhere in the painting, change the speed, or re-watch the same drawing. The plan is the artwork: a successful new painting replaces it, while a failed request leaves the previous painting on screen.
+
+The sign-in panel stays on the page after you connect, so if your key expires (`401`) you can reconnect without reloading.
 
 ### Why it looks like a painting and not like noise
 
@@ -71,7 +73,7 @@ The app has no account system of its own. You sign in with Pollinations and the 
 <polli-connect budget="5" expiry="7" label="Watch a model paint"></polli-connect>
 ```
 
-`budget="5"` grants the app at most 5 credits of spending and `expiry="7"` limits the grant to seven days. One painting is a single small text completion — well under a cent — so a normal session costs a fraction of a credit. When the balance is empty the API answers `402` and the app says so plainly instead of failing silently.
+`budget="5"` grants the app at most 5 credits of spending and `expiry="7"` limits the grant to seven days. One painting is a single small text completion — well under a cent — so a normal session costs a fraction of a credit. When the balance is empty the API answers `402`, and when the key expires it answers `401`; the app says so plainly, keeps your previous painting, and lets you sign in again without losing it.
 
 Nothing about you is stored: the access key lives in the widget, and the only thing this app keeps is the plan it is currently painting, in memory.
 
@@ -87,7 +89,7 @@ Nothing about you is stored: the access key lives in the widget, and the only th
 
 `build-harness.mjs` produces a self-contained `test-harness.html`: it swaps the CDN sign-in widget for a stub, replaces `fetch` with a deterministic painter, and exposes `window.__app` so the shipped code can be driven from a browser.
 
-`page-tests.js` runs 62 assertions against it, covering wiring before sign-in, JSON extraction from fenced and prose-wrapped answers, plan sanitising (clamping, dropping, defaults), refusal of an empty subject without a model call, the full paint flow, layer list and progress, that the canvas actually changes while painting and is mostly covered at the end, scrubbing, speed cycling, play/pause, retry on an unreadable answer, the `402` path, and recovery afterwards.
+`page-tests.js` runs 71 assertions against it, covering wiring before sign-in, JSON extraction from fenced and prose-wrapped answers, plan sanitising (clamping, dropping, defaults), refusal of an empty subject without a model call, the full paint flow, layer list and progress, that the canvas actually changes while painting and is mostly covered at the end, scrubbing, speed cycling, play/pause, retry on an unreadable answer, keeping the connect panel available after sign-in, preserving the previous painting on `402`, prose or `401` failures, reconnecting after an expired key, and recovery afterwards.
 
 ```sh
 node build-harness.mjs

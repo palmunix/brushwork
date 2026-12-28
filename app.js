@@ -35,14 +35,13 @@
   /* ---------- connect ---------- */
 
   function setConnected(connected) {
-    const banner = $("connectBanner");
-    const pill = $("connPill");
-    if (connected) {
-      banner.classList.add("hide");
-      pill.hidden = false;
-    } else {
-      banner.classList.remove("hide");
-      pill.hidden = true;
+    // Keep the connect widget on the page so an expired sign-in can be renewed.
+    $("connPill").hidden = !connected;
+    const note = $("connectNote");
+    if (note) {
+      note.textContent = connected
+        ? "Signed in. Keep this panel here — if your sign-in expires, you can reconnect without losing your painting."
+        : "Signing in lets the painting be billed to your Pollen balance. Nothing you type is stored anywhere but this browser.";
     }
     syncButtons();
   }
@@ -337,6 +336,13 @@
     });
 
     if (res.status === 402) throw new Error("credits");
+    if (res.status === 401) {
+      // The key expired or was revoked. Drop it and leave the connect widget
+      // available so the player can sign in again.
+      state.apiKey = null;
+      setConnected(false);
+      throw new Error("expired");
+    }
     if (!res.ok) throw new Error("The model did not answer (HTTP " + res.status + ").");
 
     const data = await res.json();
@@ -396,16 +402,18 @@
       play();
     } catch (err) {
       stop();
-      state.plan = null;
-      state.timeline = null;
-      $("layerList").innerHTML = "";
-      $("artTitle").textContent = "No painting yet";
-      $("artMeta").textContent = "The stroke list the model returns shows up here.";
-      $("planOut").hidden = true;
+      // Keep the previous painting on screen when a new one fails; only a
+      // successful stroke list replaces what is already there.
+      if (state.plan && state.timeline) drawAt(state.time);
       if (err.message === "credits") {
-        status("This needs credits. Add a little Pollen to your balance, or lower the budget in the sign-in panel.", "err");
+        status("This needs credits. Add a little Pollen to your balance, or lower the budget in the sign-in panel." +
+          (state.plan ? " Your previous painting is still here." : ""), "err");
+      } else if (err.message === "expired") {
+        status("Your sign-in expired. Reconnect with the button above, then paint again." +
+          (state.plan ? " Your previous painting is still here." : ""), "err");
       } else {
-        status(err.message || "Something went wrong.", "err");
+        status((err.message || "Something went wrong.") +
+          (state.plan ? " Your previous painting is still here." : ""), "err");
       }
       syncButtons();
     } finally {
